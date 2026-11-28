@@ -1,14 +1,8 @@
-node_modules/
-dist/
 .DS_Store
 *.log
-coverage/
-.env
-.env.*
-src-tauri/target/
-src-tauri/gen/
-src-tauri/binaries/chedum-stockfish-*
-src-tauri/binaries/stockfish-*
+target/
+binaries/chedum-stockfish-*
+binaries/stockfish-*
 tmp/
 
 __pycache__/
