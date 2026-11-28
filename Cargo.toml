@@ -1,6 +1,6 @@
 [package]
 name = "chedum"
-version = "0.1.1"
+version = "0.2.0"
 default-run = "chedum"
 description = "Chedum — native chess analytics studio powered by Rune"
 authors = ["Chedum contributors"]

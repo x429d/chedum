@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0] - 2026-11-28
+
+- Ported the entire desktop application from Tauri + SolidJS/Vite to a native GPU-rendered Rust UI powered by **Rune** (`wgpu`, `winit`, `rune-kit`).
+- Ported all views, themes, and workflows: Game Library, Analysis Studio (interactive board, click-to-move, drag-and-drop, variations, custom arrows/highlights, eval bar & chart, time histogram, coach insights, retry trainer, live Stockfish panel), Analytics Hub, Accounts sync, and Settings.
+- Added headless Rune E2E UI tests (`tests/ui_smoke.rs`) covering mouse clicks, keyboard navigation, text input, modals, board interaction, and live/batch Stockfish analysis.
+- Updated GitHub Actions CI and release workflows for native Rust builds across macOS (Apple Silicon), Linux, and Windows.
+
 ## [0.1.1] - 2026-11-01
 
 - Right-clicking a square on the board now highlights it, with modifier colours
@@ -36,5 +43,6 @@
   (13 MB → 316 KB), and removed the Stockfish binary from git in favor of a pinned
   fetch script.
 
+[0.2.0]: https://github.com/x429d/chedum/releases/tag/v0.2.0
 [0.1.1]: https://github.com/x429d/chedum/releases/tag/v0.1.1
 [0.1.0]: https://github.com/x429d/chedum/releases/tag/v0.1.0
