@@ -100,7 +100,7 @@ function requestedTarget(defaultTarget) {
   return value;
 }
 
-const binaryDirectory = path.join(ROOT, "src-tauri", "binaries");
+const binaryDirectory = path.join(ROOT, "binaries");
 const suffix = isWindows ? ".exe" : "";
 const destination = path.join(binaryDirectory, `chedum-stockfish-${target}${suffix}`);
 const legacy = path.join(binaryDirectory, `stockfish-${target}${suffix}`);
