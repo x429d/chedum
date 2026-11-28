@@ -19,24 +19,23 @@ jobs:
           - label: macOS Apple Silicon
             os: macos-15
             target: aarch64-apple-darwin
-            args: --target aarch64-apple-darwin --bundles app,dmg
+            bin: chedum
           - label: Linux x86_64
             os: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
-            args: --bundles deb,appimage
+            bin: chedum
           - label: Windows x86_64
             os: windows-latest
             target: x86_64-pc-windows-msvc
-            args: --bundles nsis,msi
+            bin: chedum.exe
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Node 22
+      - name: Node 22 (for Stockfish fetch script)
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
       - name: Rust stable
         uses: dtolnay/rust-toolchain@stable
@@ -47,68 +46,46 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+          sudo apt-get install -y libx11-dev libxcursor-dev libxi-dev libxrandr-dev libwayland-dev libxkbcommon-dev libdbus-1-dev libasound2-dev libvulkan-dev
 
       - name: Cargo cache
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: src-tauri
           key: ${{ matrix.target }}
-
-      - name: Install frontend dependencies
-        run: npm ci
 
       - name: Cache Stockfish
         uses: actions/cache@v4
         with:
-          path: src-tauri/binaries
+          path: binaries
           key: stockfish-sf_19-${{ runner.os }}-${{ runner.arch }}
 
       - name: Fetch Stockfish
-        run: npm run fetch:stockfish -- --target ${{ matrix.target }}
+        run: node scripts/fetch-stockfish.mjs --target ${{ matrix.target }}
 
-      # An empty APPLE_CERTIFICATE would still make Tauri attempt a PKCS#12
-      # import and fail, so the signing variables are only exported when a
-      # certificate secret is actually configured.
-      - name: Detect signing configuration
-        id: signing
+      - name: Build release binary
+        run: cargo build --release --target ${{ matrix.target }} --bin chedum --bin chedum-cli
+
+      - name: Package release archive
         shell: bash
-        env:
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
         run: |
-          if [ -n "$APPLE_CERTIFICATE" ]; then
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-          fi
+          mkdir -p dist/chedum
+          cp "target/${{ matrix.target }}/release/${{ matrix.bin }}" dist/chedum/
+          cp -r resources dist/chedum/
+          cp -r binaries dist/chedum/
+          tar -czf "chedum-${{ github.ref_name }}-${{ matrix.target }}.tar.gz" -C dist chedum
 
-      - name: Build and attach to draft release (signed)
-        if: steps.signing.outputs.enabled == 'true'
-        uses: tauri-apps/tauri-action@v0
+      - name: Create draft release
+        uses: softprops/action-gh-release@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        with: &release
-          tagName: ${{ github.ref_name }}
-          releaseName: "Chedum ${{ github.ref_name }}"
-          releaseDraft: true
+        with:
+          draft: true
           prerelease: ${{ contains(github.ref_name, '-') }}
-          releaseBody: |
-            Chedum ${{ github.ref_name }}.
+          name: "Chedum ${{ github.ref_name }}"
+          body: |
+            Chedum ${{ github.ref_name }} (native Rune build).
 
             Bundled Stockfish 19 is GPL-3.0; the corresponding source is
             https://github.com/official-stockfish/Stockfish/tree/sf_19
             Third-party notices: https://github.com/x429d/chedum/blob/master/docs/THIRD-PARTY.md
-          args: ${{ matrix.args }}
-
-      - name: Build and attach to draft release (unsigned)
-        if: steps.signing.outputs.enabled == 'false'
-        uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with: *release
+          files: chedum-${{ github.ref_name }}-${{ matrix.target }}.tar.gz

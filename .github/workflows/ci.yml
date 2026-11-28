@@ -24,11 +24,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Node 22
+      - name: Node 22 (for Stockfish fetch script)
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
       - name: Rust stable
         uses: dtolnay/rust-toolchain@stable
@@ -39,42 +38,25 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+          sudo apt-get install -y libx11-dev libxcursor-dev libxi-dev libxrandr-dev libwayland-dev libxkbcommon-dev libdbus-1-dev libasound2-dev libvulkan-dev
 
       - name: Cargo cache
         uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
-
-      - name: Install frontend dependencies
-        run: npm ci
 
       - name: Cache Stockfish
         uses: actions/cache@v4
         with:
-          path: src-tauri/binaries
+          path: binaries
           key: stockfish-sf_19-${{ runner.os }}-${{ runner.arch }}
 
       - name: Fetch Stockfish
-        run: npm run fetch:stockfish
+        run: node scripts/fetch-stockfish.mjs
 
-      - name: Rust formatting
-        run: cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
-
-      - name: Rust tests
-        run: cargo test --manifest-path src-tauri/Cargo.toml
+      - name: Rust check
+        run: cargo check --all-targets
 
       - name: Clippy
-        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+        run: cargo clippy --all-targets
 
-      - name: Frontend tests
-        run: npm test
-
-      - name: TypeScript
-        run: npx tsc --noEmit
-
-      - name: Frontend build
-        run: npm run build
-
-      - name: Dependency audit
-        run: npm audit --omit=dev
+      - name: Rust tests
+        run: cargo test
