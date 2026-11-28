@@ -10,32 +10,30 @@ focused on the project. Security issues should follow
 
 ## Prerequisites
 
-- Node.js 22 or newer
 - Rust stable (see `rust-toolchain.toml`)
+- Node.js 22 or newer (for `scripts/fetch-stockfish.mjs`)
 - Platform toolchain:
   - **macOS**: Xcode Command Line Tools (`xcode-select --install`)
   - **Windows**: Visual Studio Build Tools with the "Desktop development with
-    C++" workload and WebView2 (preinstalled on Windows 11)
-  - **Linux**: WebKitGTK 4.1 and the usual Tauri dependencies, for example on
-    Debian/Ubuntu:
+    C++" workload
+  - **Linux**: X11, Wayland, xkbcommon, Vulkan, ALSA and D-Bus dev packages, for
+    example on Debian/Ubuntu:
 
     ```bash
-    sudo apt-get install libwebkit2gtk-4.1-dev libappindicator3-dev \
-      librsvg2-dev patchelf build-essential curl wget file
+    sudo apt-get install libx11-dev libxcursor-dev libxi-dev libxrandr-dev \
+      libwayland-dev libxkbcommon-dev libdbus-1-dev libasound2-dev libvulkan-dev
     ```
 
 ## Setup
 
 ```bash
-npm install
-npm run fetch:stockfish   # pinned Stockfish 19 for the current platform
-npm run tauri dev
+node scripts/fetch-stockfish.mjs   # pinned Stockfish 19 for the current platform
+cargo run --bin chedum
 ```
 
 The Stockfish binary is not stored in git. The fetch script verifies the
 pinned SHA-256 checksum and writes
-`src-tauri/binaries/chedum-stockfish-<target-triple>` (`.exe` on Windows), which is
-what Tauri's `externalBin` expects.
+`binaries/chedum-stockfish-<target-triple>` (`.exe` on Windows).
 
 If you already have Stockfish installed, Chedum also finds it on `PATH`, and
 `CHEDUM_STOCKFISH=/path/to/stockfish` overrides discovery.
@@ -45,37 +43,25 @@ If you already have Stockfish installed, Chedum also finds it on `PATH`, and
 Run the same gates as CI before opening a pull request:
 
 ```bash
-cd src-tauri
-cargo fmt --all -- --check
+cargo check --all-targets
+cargo clippy --all-targets
 cargo test
-cargo clippy --all-targets -- -D warnings
-
-cd ..
-npm test
-npx tsc --noEmit
-npm run build
-npm audit --omit=dev
 ```
 
-## Building bundles
+## Building release binaries
 
 ```bash
-npm run tauri build
+cargo build --release --bin chedum --bin chedum-cli
 ```
 
-Tauri produces the native format for the host: `.app`/`.dmg` on macOS,
-`.deb`/`.AppImage` on Linux and `.msi`/NSIS `.exe` on Windows. Release builds
-are reproducible from the matrix in `.github/workflows/release.yml`.
+Release archives are built across macOS, Linux and Windows via
+`.github/workflows/release.yml`.
 
 ## Code guidelines
 
-- TypeScript is strict; frontend code talks to Rust only through
-  `src/services/`.
-- Keep business logic out of `lib.rs`, `main.rs`, command handlers and
-  `App.tsx`.
-- New source files stay under 300 lines.
+- Keep business logic out of `lib.rs`, `main.rs`, and UI view files.
 - The UI is localized in English and Russian; user-facing strings go through
-  the i18n layer, and the backend returns structured tags instead of prose.
+  `src/ui/i18n.rs`, and the backend returns structured tags instead of prose.
 - Database access is blocking work; call it through `Db::run` rather than on
   the async runtime.
 - Prefer focused commits in the Conventional Commits style
